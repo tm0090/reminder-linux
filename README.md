@@ -13,17 +13,74 @@ A small, friendly reminder app for Linux. Pick a time on a clock dial, set it to
 
 ## Install
 
+One command, no cloning needed:
+
 ```bash
-git clone https://github.com/YOUR_USERNAME/reminders.git
-cd reminders
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/tm0090/reminder-linux/main/install.sh | bash
+```
+
+This opens a small menu:
+
+```
+Reminders
+Status: not installed
+
+  1) Install
+  2) Uninstall (keep saved reminders)
+  3) Uninstall and delete saved reminders
+  4) Show status
+  5) Quit
 ```
 
 Then open **Reminders** from your app menu (and pin it to the dock if you like).
 
 The installer checks for GTK 3 + PyGObject and offers to install them with your package manager (`dnf`, `apt`, `pacman`, or `zypper`). It installs everything under your home folder, so no root is needed for the app itself.
 
-Options: `--yes` (don't ask before installing packages), `--no-deps` (skip dependency checks).
+Prefer to read the script first, or install from a clone?
+
+```bash
+git clone https://github.com/tm0090/reminder-linux.git
+cd reminder-linux
+bash install.sh
+```
+
+## Update
+
+Run the same command again. The installer compares the installed program with the latest version and replaces it only if something changed. Your saved reminders are kept and their timers are rebuilt automatically.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tm0090/reminder-linux/main/install.sh | bash -s -- --update
+```
+
+Working from a clone? Edit `reminders.py`, then run `bash install.sh --update` (or choose Update in the menu). It installs your local copy, so changes show up the next time you open the app.
+
+## Uninstall
+
+Use the menu, or skip it with a flag:
+
+```bash
+# from a clone
+bash uninstall.sh            # keeps your saved reminders
+bash uninstall.sh --purge    # also deletes them
+
+# without a clone
+curl -fsSL https://raw.githubusercontent.com/tm0090/reminder-linux/main/install.sh | bash -s -- --uninstall
+```
+
+## Installer options
+
+Pass these after `bash install.sh`, or after `bash -s --` when using curl.
+
+| Option | What it does |
+|---|---|
+| `--install`, `--update` | install or update without showing the menu |
+| `--uninstall` | remove the app, keep saved reminders |
+| `--purge` | remove the app and delete saved reminders |
+| `--status` | show what is installed and whether an update is available |
+| `--remote` | use files from GitHub even when run inside a clone |
+| `--force` | reinstall even if already up to date |
+| `-y`, `--yes` | don't ask questions |
+| `--no-deps` | skip dependency checks |
 
 ### Requirements
 
@@ -31,12 +88,13 @@ Options: `--yes` (don't ask before installing packages), `--no-deps` (skip depen
 |---|---|
 | Python 3 + PyGObject + GTK 3 | the app window and popup |
 | systemd (user session) | schedules the reminders |
+| `curl` or `wget` | only for the one-line install and updates |
 | `libnotify` (`notify-send`) | optional backup notification |
 | `libcanberra` (`canberra-gtk-play`) | optional alarm sound |
 
 ## Usage
 
-Open the app and click **＋ New**. Write a message, pick the time on the dial, choose how it repeats, and Save.
+Open the app and click **+ New**. Write a message, pick the time on the dial, choose how it repeats, and Save.
 
 From a terminal:
 
@@ -69,12 +127,7 @@ On normal GNOME and KDE sessions this is already done. GNOME may also show a "Re
 
 **Timers missing after moving the script.** Run `reminders --sync`.
 
-## Uninstall
-
-```bash
-bash uninstall.sh            # keeps your saved reminders
-bash uninstall.sh --purge    # also deletes them
-```
+**The curl command fails.** Check that the repo is public and that `reminders.py` and `data/local.reminders.desktop.in` exist on the `main` branch.
 
 ## License
 
