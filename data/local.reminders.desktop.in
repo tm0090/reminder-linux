@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Reminders
+Comment=Timed and recurring reminders with a popup
+Exec="@BIN@"
+Icon=alarm-symbolic
+Terminal=false
+StartupNotify=true
+Categories=Utility;Clock;GTK;
+Keywords=reminder;alarm;timer;notification;
