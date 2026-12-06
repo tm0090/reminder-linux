@@ -56,7 +56,7 @@ label.tag-cd { color: #ffa348; background: alpha(#ffa348, 0.16); }
 label.rowtitle { font-size: 21px; font-weight: 800; }
 label.pop-title { font-size: 34px; font-weight: 800; }
 label.chip { font-size: 16px; font-weight: 800; }
-box.cdtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 18px; padding: 18px 0 14px; }
+box.cdtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 18px; padding: 0; }
 label.cdnum { font-size: 42px; font-weight: 700; font-feature-settings: \"tnum\"; }
 label.cdcap { font-size: 10px; font-weight: 700; opacity: 0.5; }
 box.datepill { background: alpha(@theme_fg_color, 0.14); border: 1px solid alpha(@theme_fg_color, 0.30); border-radius: 99px; padding: 8px 18px; }
@@ -317,7 +317,8 @@ def show_popup(text, target=None):
     win = Gtk.Window(title="Reminder")
     win.set_position(Gtk.WindowPosition.CENTER)
     win.set_border_width(30)
-    win.set_default_size(480, -1)
+    win.set_size_request(500, -1)  # never narrower than this; grows if the title is long
+    win.set_default_size(500, -1)
     win.set_keep_above(True)
     win.set_icon_name("alarm-symbolic")
     win.connect("destroy", Gtk.main_quit)
@@ -358,18 +359,23 @@ def show_popup(text, target=None):
         box.pack_start(pill, False, False, 0)
 
         clock = Gtk.Box(spacing=10)
-        clock.set_homogeneous(True)
+        clock.set_halign(Gtk.Align.START)
         nums = []
         for cap_text in ("days", "hours", "min", "sec"):
-            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tile = Gtk.Box()
+            tile.set_size_request(100, 100)  # fixed square, so it can never get squished
             tile.get_style_context().add_class("cdtile")
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            inner.set_halign(Gtk.Align.CENTER)
+            inner.set_valign(Gtk.Align.CENTER)
+            tile.pack_start(inner, True, True, 0)
             num = Gtk.Label(label="00")
             num.get_style_context().add_class("cdnum")
             cap = Gtk.Label(label=cap_text.upper())
             cap.get_style_context().add_class("cdcap")
-            tile.pack_start(num, False, False, 0)
-            tile.pack_start(cap, False, False, 0)
-            clock.pack_start(tile, True, True, 0)
+            inner.pack_start(num, False, False, 0)
+            inner.pack_start(cap, False, False, 0)
+            clock.pack_start(tile, False, False, 0)
             nums.append(num)
         box.pack_start(clock, False, False, 0)
 
