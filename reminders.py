@@ -56,9 +56,10 @@ label.tag-cd { color: #ffa348; background: alpha(#ffa348, 0.16); }
 label.rowtitle { font-size: 21px; font-weight: 800; }
 label.pop-title { font-size: 34px; font-weight: 800; }
 label.chip { font-size: 16px; font-weight: 800; }
-label.cdnum { font-size: 54px; font-weight: 300; font-feature-settings: "tnum"; }
-label.cdsep { font-size: 40px; font-weight: 200; opacity: 0.3; }
-label.cdcap { font-size: 10px; font-weight: 600; opacity: 0.5; }
+box.cdtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 18px; padding: 18px 0 14px; }
+label.cdnum { font-size: 42px; font-weight: 700; font-feature-settings: \"tnum\"; }
+label.cdcap { font-size: 10px; font-weight: 700; opacity: 0.5; }
+box.datepill { background: alpha(@theme_fg_color, 0.14); border: 1px solid alpha(@theme_fg_color, 0.30); border-radius: 99px; padding: 8px 18px; }
 label.good { color: #33d17a; }
 label.warn { color: #f5c211; }
 label.hot { color: #ed333b; }
@@ -316,7 +317,7 @@ def show_popup(text, target=None):
     win = Gtk.Window(title="Reminder")
     win.set_position(Gtk.WindowPosition.CENTER)
     win.set_border_width(30)
-    win.set_default_size(470, -1)
+    win.set_default_size(480, -1)
     win.set_keep_above(True)
     win.set_icon_name("alarm-symbolic")
     win.connect("destroy", Gtk.main_quit)
@@ -336,7 +337,8 @@ def show_popup(text, target=None):
     icon = Gtk.Image.new_from_icon_name("alarm-symbolic", Gtk.IconSize.DIALOG)
     icon.set_pixel_size(44)
     icon.set_valign(Gtk.Align.CENTER)
-    row.pack_start(icon, False, False, 0)
+    if not is_cd:
+        row.pack_start(icon, False, False, 0)
     big = Gtk.Label(label=text)
     big.get_style_context().add_class("pop-title")
     big.set_line_wrap(True)
@@ -347,36 +349,34 @@ def show_popup(text, target=None):
     box.pack_start(row, False, False, 0)
 
     if is_cd:
-        # minimal readout:   16 : 38 : 45   with small captions underneath, no boxes, no colour
-        clock = Gtk.Box(spacing=14)
-        clock.set_halign(Gtk.Align.START)
+        # target date in a highlighted pill, then four plain tiles:  DAYS  HOURS  MIN  SEC
+        pill = Gtk.Box()
+        pill.get_style_context().add_class("datepill")
+        pill.set_halign(Gtk.Align.START)
+        foot = Gtk.Label()
+        pill.pack_start(foot, False, False, 0)
+        box.pack_start(pill, False, False, 0)
+
+        clock = Gtk.Box(spacing=10)
+        clock.set_homogeneous(True)
         nums = []
-        for i, cap_text in enumerate(("days", "hours", "min", "sec")):
-            if i:
-                sep = Gtk.Label(label=":")
-                sep.get_style_context().add_class("cdsep")
-                sep.set_valign(Gtk.Align.START)
-                clock.pack_start(sep, False, False, 0)
-            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        for cap_text in ("days", "hours", "min", "sec"):
+            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            tile.get_style_context().add_class("cdtile")
             num = Gtk.Label(label="00")
             num.get_style_context().add_class("cdnum")
             cap = Gtk.Label(label=cap_text.upper())
             cap.get_style_context().add_class("cdcap")
-            col.pack_start(num, False, False, 0)
-            col.pack_start(cap, False, False, 0)
-            clock.pack_start(col, False, False, 0)
+            tile.pack_start(num, False, False, 0)
+            tile.pack_start(cap, False, False, 0)
+            clock.pack_start(tile, True, True, 0)
             nums.append(num)
         box.pack_start(clock, False, False, 0)
-        foot = Gtk.Label()
-        foot.set_xalign(0)
-        foot.set_halign(Gtk.Align.START)
-        box.pack_start(foot, False, False, 0)
 
         def tick():
             if not alive[0]:
                 return False
-            td = target - datetime.now()
-            secs = max(int(td.total_seconds()), 0)
+            secs = max(int((target - datetime.now()).total_seconds()), 0)
             d, rem = divmod(secs, 86400)
             h, rem = divmod(rem, 3600)
             m, sec = divmod(rem, 60)
@@ -384,9 +384,12 @@ def show_popup(text, target=None):
                 lbl.set_text(f"{val:02d}")
             clock.set_opacity(1 if secs else 0.4)
             if secs == 0:
-                foot.set_markup("<span size='14000' weight='bold'>Time's up!</span>")
+                foot.set_markup("<span size='16000' weight='bold'>Time's up!</span>")
             else:
-                foot.set_markup(f"<span size='13000' alpha='70%'>{GLib.markup_escape_text(dt_text(target))}</span>")
+                foot.set_markup(
+                    f"<span size='16000' weight='bold'>{GLib.markup_escape_text(date_text(target))}</span>"
+                    f"<span size='16000' alpha='50%'>   ·   </span>"
+                    f"<span size='16000' weight='bold'>{time_text(target.hour, target.minute)}</span>")
             return True
 
         tick()
