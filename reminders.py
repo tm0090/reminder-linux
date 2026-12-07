@@ -40,13 +40,34 @@ REPEATS = [
     ("interval", "Every few minutes / hours"),
 ]
 KINDS = [k for k, _ in REPEATS]
+SQ = 44  # side of the square buttons / boxes in the edit dialog
+REPEAT_SHORT = [("once", "Once"), ("daily", "Daily"), ("weekdays", "Weekdays"),
+                ("custom", "Custom"), ("interval", "Interval")]
+SIZES = [("h1", "H1  (largest)"), ("h2", "H2"), ("h3", "H3  (default)"),
+         ("h4", "H4"), ("h5", "H5"), ("h6", "H6  (smallest)")]
+SIZE_KEYS = [k for k, _ in SIZES]
+DEFAULT_SIZE = "h3"
 
 CSS = b"""
-entry.bigtime { font-size: 46px; font-weight: 800; padding: 6px 4px; }
-entry.bigdate { font-size: 30px; font-weight: 800; padding: 6px 2px; }
-entry.bigtime.activefield, entry.bigdate.activefield { border-color: #3584e4; box-shadow: inset 0 0 0 2px #3584e4; }
+entry.timeent, entry.dateent { font-size: 18px; font-weight: 700; padding: 8px 2px; min-height: 28px; }
 entry.msg { font-size: 17px; padding: 11px 14px; }
-button.ampm { font-weight: 700; padding: 6px 14px; }
+button.ampm { font-weight: 700; padding: 0; font-size: 12px; }
+button.ampm, menubutton > button { min-width: 0; min-height: 0; }
+button.segbtn { font-weight: 600; padding: 9px 4px; }
+label.fieldcap { opacity: 0.65; font-size: 13px; font-weight: 600; }
+box.pvpane { background: alpha(black, 0.18); border-left: 1px solid alpha(@theme_fg_color, 0.10); }
+box.pvwin { background: alpha(@theme_fg_color, 0.07); border: 1px solid alpha(@theme_fg_color, 0.14); border-radius: 14px; }
+label.pv-title { font-weight: 800; }
+label.pv-h1 { font-size: 40px; }
+label.pv-h2 { font-size: 34px; }
+label.pv-h3 { font-size: 28px; }
+label.pv-h4 { font-size: 23px; }
+label.pv-h5 { font-size: 19px; }
+label.pv-h6 { font-size: 16px; }
+box.pvtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 14px; }
+label.pvnum { font-size: 28px; font-weight: 700; font-feature-settings: \"tnum\"; }
+label.fakebtn { background: alpha(@theme_fg_color, 0.10); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+label.fakeok { background: #3584e4; color: white; font-weight: 700; padding: 6px 18px; }
 button.modebtn { font-weight: 700; padding: 9px 16px; }
 label.cap { opacity: 0.65; font-size: 11px; font-weight: 700; }
 label.summary { padding: 12px 16px; border-radius: 12px; background: alpha(@theme_fg_color, 0.06); }
@@ -54,7 +75,13 @@ label.tag { font-size: 10px; font-weight: 800; padding: 3px 10px; border-radius:
 label.tag-rem { color: #62a0ea; background: alpha(#62a0ea, 0.16); }
 label.tag-cd { color: #ffa348; background: alpha(#ffa348, 0.16); }
 label.rowtitle { font-size: 21px; font-weight: 800; }
-label.pop-title { font-size: 34px; font-weight: 800; }
+label.pop-title { font-weight: 800; }
+label.pop-h1 { font-size: 52px; }
+label.pop-h2 { font-size: 42px; }
+label.pop-h3 { font-size: 34px; }
+label.pop-h4 { font-size: 28px; }
+label.pop-h5 { font-size: 22px; }
+label.pop-h6 { font-size: 18px; }
 label.chip { font-size: 16px; font-weight: 800; }
 box.cdtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 18px; padding: 0; }
 label.cdnum { font-size: 42px; font-weight: 700; font-feature-settings: \"tnum\"; }
@@ -293,7 +320,7 @@ def remove_units(r):
 
 
 # --------------------------------------------------------------- popup
-def show_popup(text, target=None):
+def show_popup(text, target=None, size=DEFAULT_SIZE):
     """Ring window. With a target moment it also shows a live DAYS/HRS/MIN/SEC countdown."""
     load_css()
     is_cd = target is not None
@@ -317,8 +344,9 @@ def show_popup(text, target=None):
     win = Gtk.Window(title="Reminder")
     win.set_position(Gtk.WindowPosition.CENTER)
     win.set_border_width(30)
-    win.set_size_request(500, -1)  # never narrower than this; grows if the title is long
-    win.set_default_size(500, -1)
+    min_w = 500 if is_cd else 470  # never narrower than this (keeps the tiles from squishing)
+    win.set_size_request(min_w, -1)
+    win.set_default_size(min_w, -1)
     win.set_keep_above(True)
     win.set_icon_name("alarm-symbolic")
     win.connect("destroy", Gtk.main_quit)
@@ -342,6 +370,7 @@ def show_popup(text, target=None):
         row.pack_start(icon, False, False, 0)
     big = Gtk.Label(label=text)
     big.get_style_context().add_class("pop-title")
+    big.get_style_context().add_class("pop-" + (size if size in SIZE_KEYS else DEFAULT_SIZE))
     big.set_line_wrap(True)
     big.set_max_width_chars(20)
     big.set_xalign(0)
@@ -409,7 +438,7 @@ def show_popup(text, target=None):
             "systemd-run", "--user", f"--unit={PREFIX}snooze-{int(time.time() * 1000)}",
             "--collect", f"--on-active={mins}m",
             sys.executable, SELF, "--ring", text,
-            *([target.isoformat(timespec="seconds")] if is_cd else []),
+            target.isoformat(timespec="seconds") if is_cd else "-", size,
         ], capture_output=True)
         Gtk.main_quit()
 
@@ -454,7 +483,7 @@ def run_popup(rid):
         r["done"] = True
         save(items)
         sctl("disable", unit(r) + ".timer")
-    show_popup(r["text"], target)
+    show_popup(r["text"], target, r.get("size", DEFAULT_SIZE))
 
 
 # --------------------------------------------------------------- clock dial
@@ -767,35 +796,78 @@ class CalendarPicker(Gtk.DrawingArea):
         return False
 
 
+# --------------------------------------------------------------- small widgets
+def icon_menu_button(icon, tip):
+    """A square icon button that opens a popover (set with .set_popover)."""
+    mb = Gtk.MenuButton()
+    old = mb.get_child()
+    if old is not None:  # drop the default arrow
+        mb.remove(old)
+    mb.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON))
+    mb.set_tooltip_text(tip)
+    mb.set_direction(Gtk.ArrowType.RIGHT)
+    mb.set_size_request(SQ, SQ)
+    mb.set_valign(Gtk.Align.CENTER)
+    return mb
+
+
 # --------------------------------------------------------------- time field
 class TimeField:
-    """Big  H : MM  entries with AM/PM buttons. The dial edits whichever field is active."""
+    """H : MM entries, AM/PM, and a clock button that opens the dial in a popover."""
 
     def __init__(self, dlg):
         self.dlg = dlg
         self.hour, self.minute = 12, 0  # 12-hour clock value
         self._lock = False
-        self.hour_e = dlg._big_entry(3, 2, "bigtime")
-        self.min_e = dlg._big_entry(3, 2, "bigtime")
+        self._seg_lock = False
+        self.hour_e = dlg._big_entry(3, 2, "timeent")
+        self.min_e = dlg._big_entry(3, 2, "timeent")
         colon = Gtk.Label()
-        colon.set_markup("<span size='36000' weight='bold'>:</span>")
+        colon.set_markup("<span size='14000' weight='bold' alpha='60%'>:</span>")
         self.am = Gtk.RadioButton.new_with_label_from_widget(None, "AM")
         self.pm = Gtk.RadioButton.new_with_label_from_widget(self.am, "PM")
-        ampm = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        ampm = Gtk.Box()
+        ampm.get_style_context().add_class("linked")
+        ampm.set_margin_start(4)
         ampm.set_valign(Gtk.Align.CENTER)
         for b in (self.am, self.pm):
             b.set_mode(False)
             b.get_style_context().add_class("ampm")
+            b.set_size_request(SQ, SQ)
             b.connect("toggled", lambda *_: dlg._update_remaining())
             ampm.pack_start(b, False, False, 0)
-        self.box = Gtk.Box(spacing=12)
-        for wdg in (self.hour_e, colon, self.min_e, ampm):
+
+        # popover: Hour | Minute switch + the dial
+        self.h_btn = Gtk.RadioButton.new_with_label_from_widget(None, "Hour")
+        self.m_btn = Gtk.RadioButton.new_with_label_from_widget(self.h_btn, "Minute")
+        seg = Gtk.Box()
+        seg.get_style_context().add_class("linked")
+        seg.set_homogeneous(True)
+        for b in (self.h_btn, self.m_btn):
+            b.set_mode(False)
+            b.get_style_context().add_class("segbtn")
+            b.connect("toggled", self._on_seg)
+            seg.pack_start(b, True, True, 0)
+        self.dial = Dial(self._dial_change, self._dial_commit, self._dial_mode)
+        pbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        pbox.set_border_width(12)
+        pbox.pack_start(seg, False, False, 0)
+        pbox.pack_start(self.dial, False, False, 0)
+        self.pop = Gtk.Popover()
+        self.pop.add(pbox)
+        pbox.show_all()
+        self.pop.connect("show", self._on_pop_show)
+        self.btn = icon_menu_button("preferences-system-time-symbolic", "Pick on a clock")
+        self.btn.set_popover(self.pop)
+        self.btn.set_margin_start(6)
+
+        self.box = Gtk.Box(spacing=6)
+        for wdg in (self.hour_e, colon, self.min_e, ampm, self.btn):
             self.box.pack_start(wdg, False, False, 0)
         self.hour_e.connect("changed", self._on_hour_text)
         self.min_e.connect("changed", self._on_min_text)
-        self.hour_e.connect("focus-in-event", lambda *_: dlg._focus_time(self, "h"))
-        self.min_e.connect("focus-in-event", lambda *_: dlg._focus_time(self, "m"))
 
+    # -- values
     def get24(self):
         return self.hour % 12 + (12 if self.pm.get_active() else 0), self.minute
 
@@ -809,7 +881,10 @@ class TimeField:
         self.hour_e.set_text(str(self.hour))
         self.min_e.set_text(f"{self.minute:02d}")
         self._lock = False
+        self.dial.hour, self.dial.minute = self.hour, self.minute
+        self.dial.queue_draw()
 
+    # -- typed text
     def _on_hour_text(self, e):
         if self._lock:
             return
@@ -827,7 +902,9 @@ class TimeField:
             self.am.set_active(True)
         else:
             return
-        self.dlg._time_edited(self)
+        self.dial.hour = self.hour
+        self.dial.queue_draw()
+        self.dlg._update_remaining()
 
     def _on_min_text(self, e):
         if self._lock:
@@ -838,11 +915,42 @@ class TimeField:
             return
         if 0 <= v <= 59:
             self.minute = v
-            self.dlg._time_edited(self)
+            self.dial.minute = v
+            self.dial.queue_draw()
+            self.dlg._update_remaining()
+
+    # -- dial popover
+    def _on_pop_show(self, *_):
+        self.dial.hour, self.dial.minute = self.hour, self.minute
+        self.dial.set_mode("h")
+        self.dial.queue_draw()
+
+    def _on_seg(self, btn):
+        if self._seg_lock or not btn.get_active():
+            return
+        self.dial.set_mode("h" if btn is self.h_btn else "m")
+
+    def _dial_mode(self):  # the dial switched between hour and minute
+        self._seg_lock = True
+        (self.h_btn if self.dial.mode == "h" else self.m_btn).set_active(True)
+        self._seg_lock = False
+
+    def _dial_change(self):  # the dial picked something
+        self.hour, self.minute = self.dial.hour, self.dial.minute
+        self.sync()
+        self.dlg._update_remaining()
+
+    def _dial_commit(self):  # mouse released on the dial: hour -> minute -> done
+        if self.dial.mode == "h":
+            self.dial.set_mode("m")
+        else:
+            self.pop.popdown()
 
 
 # --------------------------------------------------------------- edit dialog
 class EditDialog(Gtk.Dialog):
+    """Left: the form. Right: a live preview of the pop-up and its heading size."""
+
     def __init__(self, parent, r=None):
         super().__init__(title="Edit reminder" if r else "New reminder",
                          transient_for=parent, modal=True, use_header_bar=1)
@@ -850,8 +958,10 @@ class EditDialog(Gtk.Dialog):
         self.rid = r["id"] if r else uuid.uuid4().hex[:8]
         self.keep_enabled = bool(r.get("enabled", True)) if r else True
         self._lock = False        # guards date entries <-> calendar feedback
-        self._lock_days = False   # guards day buttons <-> repeat combo feedback
-        self.active = None        # the TimeField the dial is editing
+        self._lock_days = False   # guards day buttons <-> repeat buttons feedback
+        self._alive = True
+        self.connect("destroy", lambda *_: setattr(self, "_alive", False))
+        self.set_default_size(900, -1)
 
         hb = self.get_header_bar()
         cancel = Gtk.Button(label="Cancel")
@@ -862,29 +972,32 @@ class EditDialog(Gtk.Dialog):
         hb.pack_start(cancel)
         hb.pack_end(save_btn)
 
-        outer = Gtk.Box(spacing=56)
-        outer.set_border_width(32)
+        outer = Gtk.Box()
         self.get_content_area().add(outer)
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
-        left.set_size_request(400, -1)
-        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
-        right.set_size_request(340, -1)
-        outer.pack_start(left, True, True, 0)
-        outer.pack_start(right, False, False, 0)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        left.set_border_width(24)
+        left.set_size_request(460, -1)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        right.set_border_width(24)
+        right.set_size_request(420, -1)
+        right.get_style_context().add_class("pvpane")
+        outer.pack_start(left, False, False, 0)
+        outer.pack_start(right, True, True, 0)
 
-        def section(title, *widgets):
-            sec = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            cap = Gtk.Label(label=title.upper())
-            cap.get_style_context().add_class("cap")
-            cap.set_halign(Gtk.Align.START)
-            sec.pack_start(cap, False, False, 0)
-            for w in widgets:
-                sec.pack_start(w, False, False, 0)
-            return sec, cap
+        def field_row(caption, widget):
+            row = Gtk.Box(spacing=12)
+            cap = Gtk.Label(label=caption)
+            cap.get_style_context().add_class("fieldcap")
+            cap.set_xalign(0)
+            cap.set_size_request(104, -1)
+            row.pack_start(cap, False, False, 0)
+            row.pack_start(widget, False, False, 0)
+            return row, cap
 
-        # ---- left: what and when
+        # ---- left: mode, message
         modebox = Gtk.Box()
         modebox.get_style_context().add_class("linked")
+        modebox.set_homogeneous(True)
         self.rem_btn = Gtk.RadioButton.new_with_label_from_widget(None, "Reminder")
         self.cd_btn = Gtk.RadioButton.new_with_label_from_widget(self.rem_btn, "Countdown")
         for b in (self.rem_btn, self.cd_btn):
@@ -896,51 +1009,63 @@ class EditDialog(Gtk.Dialog):
         self.text = Gtk.Entry()
         self.text.get_style_context().add_class("msg")
         self.text.connect("activate", self._on_save)
-        msg_sec, _ = section("Message", self.text)
-        left.pack_start(msg_sec, False, False, 0)
+        left.pack_start(self.text, False, False, 0)
 
-        self.date_box = Gtk.Box(spacing=8)
-        self.day_e = self._big_entry(3, 2, "bigdate")
-        self.mon_e = self._big_entry(3, 2, "bigdate")
-        self.year_e = self._big_entry(5, 4, "bigdate")
+        # ---- left: when (rows of  caption | compact fields)
+        when = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        left.pack_start(when, False, False, 0)
+
+        self.picker = CalendarPicker(self._on_pick, self._on_cal_commit)
+        self.date_pop = Gtk.Popover()
+        self.date_pop.set_border_width(8)
+        self.date_pop.add(self.picker)
+        self.picker.show()
+        self.date_btn = icon_menu_button("x-office-calendar-symbolic", "Pick on a calendar")
+        self.date_btn.set_popover(self.date_pop)
+        self.date_btn.set_margin_start(6)
+
+        self.day_e = self._big_entry(3, 2, "dateent")
+        self.mon_e = self._big_entry(3, 2, "dateent")
+        self.year_e = self._big_entry(5, 4, "dateent")
 
         def slash():
             lb = Gtk.Label()
-            lb.set_markup("<span size='20000' weight='bold' alpha='50%'>/</span>")
+            lb.set_markup("<span size='14000' weight='bold' alpha='50%'>/</span>")
             return lb
 
-        for wdg in (self.day_e, slash(), self.mon_e, slash(), self.year_e):
-            self.date_box.pack_start(wdg, False, False, 0)
-        self.date_sec, _ = section("Count down to", self.date_box)
-        left.pack_start(self.date_sec, False, False, 0)
+        date_box = Gtk.Box(spacing=6)
+        for wdg in (self.day_e, slash(), self.mon_e, slash(), self.year_e, self.date_btn):
+            date_box.pack_start(wdg, False, False, 0)
+        self.date_row, _ = field_row("Count down to", date_box)
+        when.pack_start(self.date_row, False, False, 0)
 
         self.tf_end = TimeField(self)   # when the countdown ends
         self.tf_rem = TimeField(self)   # when the popup rings
-        self.active = self.tf_rem
-        self.end_sec, _ = section("Ends at", self.tf_end.box)
-        left.pack_start(self.end_sec, False, False, 0)
-        self.time_sec, self.time_cap = section("Time", self.tf_rem.box)
-        left.pack_start(self.time_sec, False, False, 0)
+        self.end_row, _ = field_row("Ends at", self.tf_end.box)
+        when.pack_start(self.end_row, False, False, 0)
+        self.rem_row, self.rem_cap = field_row("Time", self.tf_rem.box)
+        when.pack_start(self.rem_row, False, False, 0)
 
-        self.rem = Gtk.Label()
-        self.rem.get_style_context().add_class("summary")
-        self.rem.set_xalign(0)
-        self.rem.set_line_wrap(True)
-        left.pack_start(self.rem, False, False, 0)
+        # ---- left: repeat
+        rep = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        left.pack_start(rep, False, False, 0)
+        repbox = Gtk.Box()
+        repbox.get_style_context().add_class("linked")
+        repbox.set_homogeneous(True)
+        self.kind_btns = {}
+        first = None
+        for k, name in REPEAT_SHORT:
+            b = Gtk.RadioButton.new_with_label_from_widget(first, name)
+            if first is None:
+                first = b
+            b.set_mode(False)
+            b.get_style_context().add_class("segbtn")
+            self.kind_btns[k] = b
+            repbox.pack_start(b, True, True, 0)
+        rep.pack_start(repbox, False, False, 0)
 
-        # ---- right: calendar / clock, then repeat
-        self.rstack = Gtk.Stack()
-        self.rstack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.picker = CalendarPicker(self._on_pick, self._on_cal_commit)
-        self.dial = Dial(self._sync_entries, self._on_commit, self._style_entries)
-        self.rstack.add_named(self.picker, "cal")
-        self.rstack.add_named(self.dial, "clock")
-        right.pack_start(self.rstack, False, False, 0)
-
-        self.repeat = Gtk.ComboBoxText()
-        for _k, name in REPEATS:
-            self.repeat.append_text(name)
         self.days_row = Gtk.Box(spacing=5)
+        self.days_row.set_homogeneous(True)
         self.day_btns = []
         for i, d in enumerate(DAYS):
             b = Gtk.ToggleButton(label=d[:2])
@@ -948,6 +1073,8 @@ class EditDialog(Gtk.Dialog):
             b.connect("toggled", self._on_day_toggled)
             self.day_btns.append(b)
             self.days_row.pack_start(b, True, True, 0)
+        rep.pack_start(self.days_row, False, False, 0)
+
         self.int_row = Gtk.Box(spacing=10)
         self.int_row.pack_start(Gtk.Label(label="Every"), False, False, 0)
         self.int_n = Gtk.SpinButton.new_with_range(1, 999, 1)
@@ -960,12 +1087,128 @@ class EditDialog(Gtk.Dialog):
         self.int_unit.connect("changed", lambda *_: self._update_remaining())
         self.int_row.pack_start(self.int_n, False, False, 0)
         self.int_row.pack_start(self.int_unit, False, False, 0)
-        rep_sec, _ = section("Repeat", self.repeat, self.days_row, self.int_row)
-        right.pack_start(rep_sec, False, False, 0)
+        rep.pack_start(self.int_row, False, False, 0)
+
+        self.once_lbl = Gtk.Label(label="Rings one time, then switches itself off.")
+        self.once_lbl.get_style_context().add_class("fieldcap")
+        self.once_lbl.set_xalign(0)
+        rep.pack_start(self.once_lbl, False, False, 0)
+
+        # ---- left, bottom: summary
+        self.rem = Gtk.Label()
+        self.rem.get_style_context().add_class("summary")
+        self.rem.set_xalign(0)
+        self.rem.set_line_wrap(True)
+        left.pack_end(self.rem, False, False, 0)
+
+        # ---- right: preview of the pop-up
+        cap_row = Gtk.Box()
+        cap = Gtk.Label(label="PREVIEW")
+        cap.get_style_context().add_class("cap")
+        hint = Gtk.Label(label="How it looks when it rings")
+        hint.get_style_context().add_class("fieldcap")
+        cap_row.pack_start(cap, False, False, 0)
+        cap_row.pack_end(hint, False, False, 0)
+        right.pack_start(cap_row, False, False, 0)
+
+        pv = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        pv.get_style_context().add_class("pvwin")
+        pv.set_border_width(22)
+        right.pack_start(pv, False, False, 0)
+
+        head = Gtk.Box(spacing=10)
+        self.pv_tag = Gtk.Label()
+        self.pv_tag.get_style_context().add_class("tag")
+        self.pv_tag.set_valign(Gtk.Align.CENTER)
+        self.pv_time = Gtk.Label()
+        self.pv_time.get_style_context().add_class("fieldcap")
+        head.pack_start(self.pv_tag, False, False, 0)
+        head.pack_start(self.pv_time, False, False, 0)
+        pv.pack_start(head, False, False, 0)
+
+        trow = Gtk.Box(spacing=12)
+        self.pv_icon = Gtk.Image.new_from_icon_name("alarm-symbolic", Gtk.IconSize.DIALOG)
+        self.pv_icon.set_pixel_size(32)
+        self.pv_icon.set_valign(Gtk.Align.CENTER)
+        self.pv_title = Gtk.Label()
+        self.pv_title.get_style_context().add_class("pv-title")
+        self.pv_title.set_line_wrap(True)
+        self.pv_title.set_max_width_chars(18)
+        self.pv_title.set_xalign(0)
+        self.pv_title.set_valign(Gtk.Align.CENTER)
+        trow.pack_start(self.pv_icon, False, False, 0)
+        trow.pack_start(self.pv_title, True, True, 0)
+        pv.pack_start(trow, False, False, 0)
+
+        self.pv_cd = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        pill = Gtk.Box()
+        pill.get_style_context().add_class("datepill")
+        pill.set_halign(Gtk.Align.START)
+        self.pv_pill = Gtk.Label()
+        pill.pack_start(self.pv_pill, False, False, 0)
+        self.pv_cd.pack_start(pill, False, False, 0)
+        tiles = Gtk.Box(spacing=8)
+        self.pv_nums = []
+        for cap_text in ("days", "hours", "min", "sec"):
+            tile = Gtk.Box()
+            tile.set_size_request(74, 74)
+            tile.get_style_context().add_class("pvtile")
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            inner.set_halign(Gtk.Align.CENTER)
+            inner.set_valign(Gtk.Align.CENTER)
+            tile.pack_start(inner, True, True, 0)
+            num = Gtk.Label(label="00")
+            num.get_style_context().add_class("pvnum")
+            ctext = Gtk.Label(label=cap_text.upper())
+            ctext.get_style_context().add_class("cdcap")
+            inner.pack_start(num, False, False, 0)
+            inner.pack_start(ctext, False, False, 0)
+            tiles.pack_start(tile, False, False, 0)
+            self.pv_nums.append(num)
+        self.pv_cd.pack_start(tiles, False, False, 0)
+        pv.pack_start(self.pv_cd, False, False, 0)
+
+        fake = Gtk.Box(spacing=8)
+        fake.set_halign(Gtk.Align.END)
+        for txt, ok in (("Snooze 5 min", False), ("Snooze 15 min", False), ("OK", True)):
+            fl = Gtk.Label(label=txt)
+            fl.get_style_context().add_class("fakebtn")
+            if ok:
+                fl.get_style_context().add_class("fakeok")
+            fake.pack_start(fl, False, False, 0)
+        pv.pack_start(fake, False, False, 0)
+
+        # ---- right, bottom: heading size (drives the preview)
+        size_sec = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        srow = Gtk.Box()
+        s1 = Gtk.Label(label="Heading size")
+        s1.get_style_context().add_class("fieldcap")
+        s2 = Gtk.Label(label="H1 largest · H6 smallest")
+        s2.get_style_context().add_class("fieldcap")
+        srow.pack_start(s1, False, False, 0)
+        srow.pack_end(s2, False, False, 0)
+        sizebox = Gtk.Box()
+        sizebox.get_style_context().add_class("linked")
+        sizebox.set_homogeneous(True)
+        self.size_btns = []
+        first = None
+        for k, _name in SIZES:
+            b = Gtk.RadioButton.new_with_label_from_widget(first, k.upper())
+            if first is None:
+                first = b
+            b.set_mode(False)
+            b.get_style_context().add_class("segbtn")
+            b.set_tooltip_text(_name)
+            self.size_btns.append(b)
+            sizebox.pack_start(b, True, True, 0)
+        size_sec.pack_start(srow, False, False, 0)
+        size_sec.pack_start(sizebox, False, False, 0)
+        right.pack_end(size_sec, False, False, 0)
 
         # ---- initial values
         self._lock_days = True
         d0, end_h, end_m = date.today(), 0, 0
+        size = DEFAULT_SIZE
         if r:
             self.text.set_text(r["text"])
             kind = r["repeat"]
@@ -974,7 +1217,7 @@ class EditDialog(Gtk.Dialog):
             if t:
                 self.cd_btn.set_active(True)
                 d0, end_h, end_m = t.date(), t.hour, t.minute
-            self.repeat.set_active(KINDS.index(kind))
+            self._set_kind(kind)
             if kind == "daily":
                 days = range(7)
             elif kind == "weekdays":
@@ -990,68 +1233,93 @@ class EditDialog(Gtk.Dialog):
             else:
                 self.int_n.set_value(n)
                 self.int_unit.set_active(0)
+            size = r.get("size", DEFAULT_SIZE)
         else:
             t = datetime.now() + timedelta(minutes=5)
             self.tf_rem.set24(t.hour, t.minute - t.minute % 5)
-            self.repeat.set_active(0)
+            self._set_kind("once")
             for i in range(5):
                 self.day_btns[i].set_active(True)
         self._lock_days = False
         self.tf_end.set24(end_h, end_m)
         self.picker.set_date(d0)
+        self.size_btns[SIZE_KEYS.index(size if size in SIZE_KEYS else DEFAULT_SIZE)].set_active(True)
 
         for part, e in (("d", self.day_e), ("m", self.mon_e), ("y", self.year_e)):
             e.connect("changed", lambda ent, p=part: self._on_date_text(p, ent))
-            e.connect("focus-in-event", lambda *_: self._focus_date())
-        self.repeat.connect("changed", self._on_repeat_changed)
+        for k, b in self.kind_btns.items():
+            b.connect("toggled", self._on_kind_toggled, k)
+        for b in self.size_btns:
+            b.connect("toggled", self._on_size_toggled)
         self.cd_btn.connect("toggled", self._on_mode_toggled)
+        self.text.connect("changed", lambda *_: self._update_remaining())
 
         # show everything first, then hide the parts that don't apply
         self.show_all()
         hb.show_all()
         self._sync_date_entries()
-        self._load_dial()
         self._on_mode_changed()
         self.text.grab_focus()
+        GLib.timeout_add_seconds(1, self._tick)
 
     # -- widgets
     def _big_entry(self, chars, maxlen, css):
         e = Gtk.Entry()
-        e.set_width_chars(chars)
+        e.set_width_chars(1)
+        e.set_size_request(SQ + 4 if chars <= 3 else 76, SQ)
         e.set_max_length(maxlen)
         e.set_alignment(0.5)
         e.get_style_context().add_class(css)
         return e
 
     def _kind(self):
-        i = self.repeat.get_active()
-        return KINDS[i] if i >= 0 else "once"
+        for k, b in self.kind_btns.items():
+            if b.get_active():
+                return k
+        return "once"
+
+    def _set_kind(self, k):
+        self.kind_btns[k].set_active(True)
+
+    def _size_index(self):
+        for i, b in enumerate(self.size_btns):
+            if b.get_active():
+                return i
+        return SIZE_KEYS.index(DEFAULT_SIZE)
+
+    def _tick(self):
+        if not self._alive:
+            return False
+        self._update_remaining()  # keeps the countdown tiles and "rings in" fresh
+        return True
 
     # -- layout / mode
     def _on_mode_toggled(self, *_):
-        # a countdown that rings only once is rarely what you want: start from "Every day"
+        # a countdown that rings only once is rarely what you want: start from "Daily"
         if self.cd_btn.get_active() and self._kind() == "once":
-            self.repeat.set_active(KINDS.index("daily"))
+            self._set_kind("daily")
         self._on_mode_changed()
 
     def _on_mode_changed(self, *_):
-        self.rstack.set_visible_child_name("cal" if self.cd_btn.get_active() else "clock")
         self._refresh_layout()
 
     def _refresh_layout(self):
         cd = self.cd_btn.get_active()
         k = self._kind()
-        self.date_sec.set_visible(cd)
-        self.end_sec.set_visible(cd)
-        self.time_cap.set_text("REMIND ME AT" if cd else "TIME")
+        self.date_row.set_visible(cd)
+        self.end_row.set_visible(cd)
+        self.rem_cap.set_text("Remind me at" if cd else "Time")
         self.text.set_placeholder_text("What are you counting down to?" if cd
                                        else "What should I remind you?")
         self.days_row.set_visible(k in ("daily", "weekdays", "custom"))
         self.int_row.set_visible(k == "interval")
-        self.time_sec.set_sensitive(k != "interval")
-        self.dial.set_sensitive(cd or k != "interval")
-        self._style_entries()
+        self.once_lbl.set_visible(k == "once")
+        self.rem_row.set_sensitive(k != "interval")
         self._update_remaining()
+
+    def _on_kind_toggled(self, btn, _k):
+        if btn.get_active():
+            self._on_repeat_changed()
 
     def _on_repeat_changed(self, *_):
         k = self._kind()
@@ -1063,10 +1331,14 @@ class EditDialog(Gtk.Dialog):
         self._refresh_layout()
 
     def _on_day_toggled(self, _b):
-        # Changing a day while on "Every day" / "Weekdays" turns it into "Custom days"
+        # Changing a day while on "Daily" / "Weekdays" turns it into "Custom"
         if not self._lock_days and self._kind() in ("daily", "weekdays"):
-            self.repeat.set_active(KINDS.index("custom"))
+            self._set_kind("custom")
         self._update_remaining()
+
+    def _on_size_toggled(self, btn):
+        if btn.get_active():
+            self._update_remaining()
 
     # -- date <-> calendar
     def _sync_date_entries(self, skip=None):
@@ -1083,14 +1355,8 @@ class EditDialog(Gtk.Dialog):
         self._update_remaining()
 
     def _on_cal_commit(self):
-        # date chosen -> on to the clock for the end time (hour first)
-        self._focus_time(self.tf_end, "h")
-        self.tf_end.hour_e.grab_focus()
-
-    def _focus_date(self):
-        self.rstack.set_visible_child_name("cal")
-        self._style_entries()
-        return False
+        # date chosen -> close the calendar
+        self.date_pop.popdown()
 
     def _on_date_text(self, part, e):
         if self._lock:
@@ -1122,53 +1388,6 @@ class EditDialog(Gtk.Dialog):
         self._sync_date_entries(skip=e)
         self._update_remaining()
 
-    # -- times <-> dial
-    def _load_dial(self):
-        self.dial.hour, self.dial.minute = self.active.hour, self.active.minute
-        self.dial.queue_draw()
-
-    def _time_edited(self, tf):
-        if tf is self.active:
-            self._load_dial()
-        self._update_remaining()
-
-    def _focus_time(self, tf, mode):
-        self.active = tf
-        self._load_dial()
-        self.rstack.set_visible_child_name("clock")
-        self.dial.set_mode(mode)
-        return False
-
-    def _sync_entries(self):  # the dial picked something
-        tf = self.active
-        tf.hour, tf.minute = self.dial.hour, self.dial.minute
-        tf.sync()
-        self._style_entries()
-        self._update_remaining()
-
-    def _style_entries(self):
-        cal = self.rstack.get_visible_child_name() == "cal"
-        rows = [(self.day_e, cal), (self.mon_e, cal), (self.year_e, cal)]
-        for tf in (self.tf_rem, self.tf_end):
-            here = not cal and tf is self.active
-            rows.append((tf.hour_e, here and self.dial.mode == "h"))
-            rows.append((tf.min_e, here and self.dial.mode == "m"))
-        for e, on in rows:
-            ctx = e.get_style_context()
-            if on:
-                ctx.add_class("activefield")
-            else:
-                ctx.remove_class("activefield")
-
-    def _on_commit(self):
-        if self.dial.mode == "h":
-            self.dial.set_mode("m")
-            self.active.min_e.grab_focus()
-        elif self.cd_btn.get_active() and self.active is self.tf_end:
-            # end time done -> on to when the popup should ring
-            self._focus_time(self.tf_rem, "h")
-            self.tf_rem.hour_e.grab_focus()
-
     # -- result
     def collect(self):
         k = self._kind()
@@ -1191,6 +1410,7 @@ class EditDialog(Gtk.Dialog):
             "date": once_date(h, m),
             "enabled": self.keep_enabled,
             "done": False,
+            "size": SIZE_KEYS[self._size_index()],
         }
         if cd:
             eh, em = self.tf_end.get24()
@@ -1212,6 +1432,10 @@ class EditDialog(Gtk.Dialog):
 
     def _update_remaining(self):
         r = self.collect()
+        self._update_summary(r)
+        self._update_preview(r)
+
+    def _update_summary(self, r):
         esc = GLib.markup_escape_text
         bad = self._problem(r)
         if bad:
@@ -1231,6 +1455,39 @@ class EditDialog(Gtk.Dialog):
         if nf:
             self.rem.set_markup(
                 f"Rings in <b>{esc(fmt_delta(nf - datetime.now()))}</b> ({day_label(nf)}){extra}")
+
+    def _update_preview(self, r):
+        """Redraw the little pop-up on the right from the current form values."""
+        esc = GLib.markup_escape_text
+        cd = bool(r.get("countdown"))
+        ctx = self.pv_tag.get_style_context()
+        ctx.remove_class("tag-rem")
+        ctx.remove_class("tag-cd")
+        ctx.add_class("tag-cd" if cd else "tag-rem")
+        self.pv_tag.set_text("COUNTDOWN" if cd else "REMINDER")
+        if r["repeat"] == "interval":
+            at = datetime.now() + timedelta(minutes=r["interval_min"])
+            self.pv_time.set_text(time_text(at.hour, at.minute))
+        else:
+            self.pv_time.set_text(time_text(r["hour"], r["minute"]))
+        self.pv_title.set_text(r["text"])
+        tctx = self.pv_title.get_style_context()
+        for k in SIZE_KEYS:
+            tctx.remove_class("pv-" + k)
+        tctx.add_class("pv-" + r["size"])
+        self.pv_icon.set_visible(not cd)
+        self.pv_cd.set_visible(cd)
+        if cd:
+            t = target_dt(r)
+            secs = max(int((t - datetime.now()).total_seconds()), 0)
+            d, rest = divmod(secs, 86400)
+            h, rest = divmod(rest, 3600)
+            m, s = divmod(rest, 60)
+            for lbl, val in zip(self.pv_nums, (d, h, m, s)):
+                lbl.set_text(f"{val:02d}")
+            self.pv_pill.set_markup(
+                f"<span size='11000' weight='bold'>{esc(date_text(t))}  ·  "
+                f"{time_text(t.hour, t.minute)}</span>")
 
     def _on_save(self, *_):
         r = self.collect()
@@ -1475,7 +1732,8 @@ def main():
         run_popup(a[1])
     elif a[:1] == ["--ring"]:
         show_popup(a[1] if len(a) > 1 else "Reminder",
-                   datetime.fromisoformat(a[2]) if len(a) > 2 else None)
+                   datetime.fromisoformat(a[2]) if len(a) > 2 and a[2] != "-" else None,
+                   a[3] if len(a) > 3 else DEFAULT_SIZE)
     elif a[:1] == ["--sync"]:
         for r in load():
             apply(r)
