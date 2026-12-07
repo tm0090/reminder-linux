@@ -1125,6 +1125,17 @@ class EditDialog(Gtk.Dialog):
         card.set_margin_top(26)
         card.set_margin_bottom(26)
         back.pack_start(card, True, True, 0)
+
+        ring = Gtk.Button()
+        rbox = Gtk.Box(spacing=8)
+        rbox.set_halign(Gtk.Align.CENTER)
+        rbox.pack_start(Gtk.Image.new_from_icon_name("alarm-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
+        rbox.pack_start(Gtk.Label(label="Ring now (test)"), False, False, 0)
+        ring.add(rbox)
+        ring.set_size_request(-1, SQ)
+        ring.set_tooltip_text("Show the pop-up now with the current settings, without saving")
+        ring.connect("clicked", self._ring_now)
+        right.pack_start(ring, False, False, 0)
         bar = Gtk.Label(label="Reminder")
         bar.get_style_context().add_class("pvbar")
         card.pack_start(bar, False, False, 0)
@@ -1505,6 +1516,15 @@ class EditDialog(Gtk.Dialog):
             self.pv_pill.set_markup(
                 f"<span size='11000' weight='bold'>{esc(date_text(t))}  ·  "
                 f"{time_text(t.hour, t.minute)}</span>")
+
+    def _ring_now(self, *_):
+        """Test: show the real pop-up with what is in the form, saving nothing."""
+        r = self.collect()
+        target = target_dt(r) if r.get("countdown") else None
+        subprocess.Popen([
+            sys.executable, SELF, "--ring", r["text"],
+            target.isoformat(timespec="seconds") if target else "-", r["size"],
+        ])
 
     def _on_save(self, *_):
         r = self.collect()
