@@ -40,7 +40,7 @@ REPEATS = [
     ("interval", "Every few minutes / hours"),
 ]
 KINDS = [k for k, _ in REPEATS]
-SQ = 44  # side of the square buttons / boxes in the edit dialog
+SQ = 48  # side of the square buttons / boxes in the edit dialog
 REPEAT_SHORT = [("once", "Once"), ("daily", "Daily"), ("weekdays", "Weekdays"),
                 ("custom", "Custom"), ("interval", "Interval")]
 SIZES = [("h1", "H1  (largest)"), ("h2", "H2"), ("h3", "H3  (default)"),
@@ -56,7 +56,9 @@ button.ampm, menubutton > button { min-width: 0; min-height: 0; }
 button.segbtn { font-weight: 600; padding: 9px 4px; }
 label.fieldcap { opacity: 0.65; font-size: 13px; font-weight: 600; }
 box.pvpane { background: alpha(black, 0.18); border-left: 1px solid alpha(@theme_fg_color, 0.10); }
-box.pvwin { background: alpha(@theme_fg_color, 0.07); border: 1px solid alpha(@theme_fg_color, 0.14); border-radius: 14px; }
+box.pvback { background: alpha(black, 0.30); border-radius: 18px; border: 1px solid alpha(@theme_fg_color, 0.06); }
+label.pvbar { font-size: 11px; font-weight: 700; opacity: 0.55; padding: 9px 12px; border-bottom: 1px solid alpha(@theme_fg_color, 0.10); }
+box.pvwin { background: #2d2c31; border: 1px solid alpha(@theme_fg_color, 0.16); border-radius: 12px; box-shadow: 0 10px 28px alpha(black, 0.55); }
 label.pv-title { font-weight: 800; }
 label.pv-h1 { font-size: 40px; }
 label.pv-h2 { font-size: 34px; }
@@ -66,8 +68,8 @@ label.pv-h5 { font-size: 19px; }
 label.pv-h6 { font-size: 16px; }
 box.pvtile { background: alpha(@theme_fg_color, 0.06); border: 1px solid alpha(@theme_fg_color, 0.08); border-radius: 14px; }
 label.pvnum { font-size: 28px; font-weight: 700; font-feature-settings: \"tnum\"; }
-label.fakebtn { background: alpha(@theme_fg_color, 0.10); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
-label.fakeok { background: #3584e4; color: white; font-weight: 700; padding: 6px 18px; }
+label.fakebtn { background: alpha(@theme_fg_color, 0.10); border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 600; }
+label.fakeok { background: #3584e4; color: white; font-weight: 700; padding: 8px 22px; }
 button.modebtn { font-weight: 700; padding: 9px 16px; }
 label.cap { opacity: 0.65; font-size: 11px; font-weight: 700; }
 label.summary { padding: 12px 16px; border-radius: 12px; background: alpha(@theme_fg_color, 0.06); }
@@ -76,6 +78,7 @@ label.tag-rem { color: #62a0ea; background: alpha(#62a0ea, 0.16); }
 label.tag-cd { color: #ffa348; background: alpha(#ffa348, 0.16); }
 label.rowtitle { font-size: 21px; font-weight: 800; }
 label.pop-title { font-weight: 800; }
+button.sq { padding: 0; min-width: 0; min-height: 0; }
 label.pop-h1 { font-size: 52px; }
 label.pop-h2 { font-size: 42px; }
 label.pop-h3 { font-size: 34px; }
@@ -1111,10 +1114,23 @@ class EditDialog(Gtk.Dialog):
         cap_row.pack_end(hint, False, False, 0)
         right.pack_start(cap_row, False, False, 0)
 
+        back = Gtk.Box()
+        back.get_style_context().add_class("pvback")
+        back.set_border_width(0)
+        right.pack_start(back, False, False, 0)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        card.get_style_context().add_class("pvwin")
+        card.set_margin_start(22)
+        card.set_margin_end(22)
+        card.set_margin_top(26)
+        card.set_margin_bottom(26)
+        back.pack_start(card, True, True, 0)
+        bar = Gtk.Label(label="Reminder")
+        bar.get_style_context().add_class("pvbar")
+        card.pack_start(bar, False, False, 0)
         pv = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        pv.get_style_context().add_class("pvwin")
-        pv.set_border_width(22)
-        right.pack_start(pv, False, False, 0)
+        pv.set_border_width(20)
+        card.pack_start(pv, False, False, 0)
 
         head = Gtk.Box(spacing=10)
         self.pv_tag = Gtk.Label()
@@ -1151,7 +1167,7 @@ class EditDialog(Gtk.Dialog):
         self.pv_nums = []
         for cap_text in ("days", "hours", "min", "sec"):
             tile = Gtk.Box()
-            tile.set_size_request(74, 74)
+            tile.set_size_request(78, 78)
             tile.get_style_context().add_class("pvtile")
             inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             inner.set_halign(Gtk.Align.CENTER)
@@ -1170,6 +1186,7 @@ class EditDialog(Gtk.Dialog):
 
         fake = Gtk.Box(spacing=8)
         fake.set_halign(Gtk.Align.END)
+        fake.set_margin_top(6)
         for txt, ok in (("Snooze 5 min", False), ("Snooze 15 min", False), ("OK", True)):
             fl = Gtk.Label(label=txt)
             fl.get_style_context().add_class("fakebtn")
@@ -1621,10 +1638,16 @@ class MainWindow(Gtk.ApplicationWindow):
 
         edit = Gtk.Button.new_from_icon_name("document-edit-symbolic", Gtk.IconSize.BUTTON)
         edit.get_style_context().add_class("flat")
+        edit.get_style_context().add_class("sq")
+        edit.set_size_request(48, 48)
+        edit.set_valign(Gtk.Align.CENTER)
         edit.set_tooltip_text("Edit")
         edit.connect("clicked", lambda _b, rid=r["id"]: self.on_edit(rid))
         dele = Gtk.Button.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.BUTTON)
         dele.get_style_context().add_class("flat")
+        dele.get_style_context().add_class("sq")
+        dele.set_size_request(48, 48)
+        dele.set_valign(Gtk.Align.CENTER)
         dele.set_tooltip_text("Delete")
         dele.connect("clicked", lambda _b, rid=r["id"]: self.on_delete(rid))
         h.pack_start(edit, False, False, 0)
